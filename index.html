@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK RPG Party Quest Board</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #312e81 0, #020617 45%, #000 100%);
+      color: white;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .hero { text-align: center; margin-bottom: 24px; }
+    .badge {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(139, 92, 246, .2);
+      border: 1px solid rgba(167, 139, 250, .4);
+      color: #ddd6fe;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: clamp(32px, 7vw, 56px); margin: 8px 0; letter-spacing: -1px; }
+    .subtitle { color: #cbd5e1; }
+    .grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
+    .card {
+      background: rgba(15, 23, 42, .88);
+      border: 1px solid #334155;
+      border-radius: 24px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    .muted { color: #94a3b8; font-size: 14px; }
+    .level { font-size: 42px; font-weight: 900; margin: 0; }
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      color: white;
+      font-weight: 800;
+      cursor: pointer;
+      background: #4f46e5;
+      transition: transform .12s, opacity .12s, background .12s;
+    }
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .host-on { background: #f59e0b; color: #111827; }
+    .gray { background: #475569; }
+    .green { background: #059669; }
+    .red { background: #dc2626; }
+    .purple { background: #7c3aed; }
+    .blue { background: #2563eb; }
+    .bar-bg { width: 100%; height: 18px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg, #8b5cf6, #c084fc); border-radius: 999px; transition: width .25s; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+    .stat { background: #1e293b; border-radius: 18px; padding: 14px; text-align: center; }
+    .stat strong { display: block; font-size: 24px; margin-top: 4px; }
+    .title { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 900; margin: 0 0 16px; }
+    .quest {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 10px;
+    }
+    .quest.done { background: rgba(16, 185, 129, .16); border-color: rgba(52, 211, 153, .5); }
+    .quest-display {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: transparent;
+      padding: 0;
+      text-align: left;
+    }
+    .quest-title { font-size: 17px; }
+    .exp { color: #ddd6fe; font-weight: 900; white-space: nowrap; }
+    .boss { background: linear-gradient(135deg, rgba(127, 29, 29, .9), rgba(15, 23, 42, .95)); border-color: #991b1b; }
+    .rule { color: #cbd5e1; line-height: 1.7; }
+    .goal { color: #ddd6fe; font-weight: 900; }
+    .host-panel { display: none; background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 16px; margin-top: 14px; }
+    .host-panel.show { display: block; }
+    .edit-row, .add-row { display: grid; grid-template-columns: 1fr 90px auto; gap: 8px; margin-bottom: 8px; }
+    input {
+      width: 100%;
+      border: 1px solid #475569;
+      border-radius: 12px;
+      padding: 12px;
+      color: white;
+      background: #020617;
+      font-size: 15px;
+    }
+    .full { width: 100%; margin-top: 10px; }
+    .pill { padding: 6px 10px; border: 1px solid #475569; border-radius: 999px; color: #cbd5e1; font-size: 13px; }
+    .member { display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 16px; margin-bottom: 8px; }
+    .rank { font-weight: 900; color: #facc15; }
+    .hidden { display: none !important; }
+    .notice { background: rgba(245, 158, 11, .14); border: 1px solid rgba(245, 158, 11, .45); color: #fde68a; padding: 14px; border-radius: 16px; margin-bottom: 18px; line-height: 1.6; }
+    code { background: #020617; padding: 2px 6px; border-radius: 6px; color: #ddd6fe; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      body { padding: 14px; }
+      .stats { grid-template-columns: 1fr; }
+      .edit-row, .add-row { grid-template-columns: 1fr; }
+      .quest-display { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge">✨ HSK 5급 파티 레벨업 프로젝트</div>
+      <h1>🎮 HSK RPG PARTY BOARD</h1>
+      <p class="subtitle">공부 아님. 경험치 파밍임.</p>
+    </section>
+
+    <section class="notice" id="configNotice">
+      ✅ Firebase 설정 완료. 게스트 로그인 후 파티를 만들거나 참가하면 됩니다.
+    </section>
+
+    <section class="card" id="loginCard">
+      <h2 class="title">🔐 로그인</h2>
+      <p class="rule">같이 쓰려면 로그인이 필요해. 이름은 에 표시됨.</p>
+      <input id="displayNameInput" placeholder="닉네임 입력 예: 혜원" />
+      <button class="blue full" onclick="loginAnonymously()">게스트 로그인</button>
+      <button class="gray full hidden" id="logoutBtn" onclick="logout()">로그아웃</button>
+      <p class="muted" id="loginStatus">로그인 전</p>
+    </section>
+
+    <section class="card hidden" id="partyCard">
+      <h2 class="title">👥 파티 모드</h2>
+      <p class="rule">파티 코드를 친구에게 보내면 같은 퀘스트 보드와 을 공유할 수 있음.</p>
+      <div class="row">
+        <button class="purple" onclick="createParty()">새 파티 만들기</button>
+        <span class="pill" id="currentPartyText">파티 없음</span>
+      </div>
+      <div class="add-row" style="margin-top: 12px; grid-template-columns: 1fr auto;">
+        <input id="partyCodeInput" placeholder="파티 코드 입력" />
+        <button onclick="joinParty()">참가</button>
+      </div>
+      <button class="gray full" onclick="copyPartyCode()">파티 코드 복사</button>
+    </section>
+
+    <div class="grid hidden" id="mainGrid">
+      <div>
+        <section class="card">
+          <div class="row">
+            <div>
+              <div class="muted">내 현재 상태</div>
+              <p class="level" id="level">LV.1</p>
+            </div>
+            <button id="hostBtn" class="gray" onclick="toggleHostMode()">🔒 호스트 모드 OFF</button>
+          </div>
+          <div class="row" style="margin-top: 14px;">
+            <span class="muted" id="expText">EXP 0 / 100</span>
+            <span class="muted" id="totalExpText">총 EXP 0</span>
+          </div>
+          <div class="bar-bg"><div class="bar" id="expBar"></div></div>
+
+          <div class="stats">
+            <div class="stat"><span class="muted">연속 출석</span><strong id="streak">0일</strong></div>
+            <div class="stat"><span class="muted">누적 클리어</span><strong id="clearCount">0회</strong></div>
+            <div class="stat"><span class="muted">하루 최대</span><strong id="dailyMax">35 EXP</strong></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="title">🏆 DAILY QUEST</h2>
+          <div id="questList"></div>
+
+          <div id="hostPanel" class="host-panel">
+            <strong>⚙️ 퀘스트 추가</strong>
+            <div class="add-row" style="margin-top: 10px;">
+              <input id="newQuestTitle" placeholder="새 퀘스트 입력" />
+              <input id="newQuestExp" type="number" value="10" />
+              <button class="purple" onclick="addQuest()">추가</button>
+            </div>
+          </div>
+
+          <button id="clearTodayBtn" class="green full" onclick="clearToday()">✅ 오늘의 퀘스트 최종 클리어</button>
+        </section>
+
+        <section class="card boss">
+          <h2 class="title">⚔️ BOSS RAID</h2>
+          <p class="rule">단어 시험 = 보스전. 합격하면 내 EXP +100, 불합격하면 재도전.</p>
+          <button id="bossBtn" class="red full" onclick="bossRaid()">⚔️ 단어 시험 보스 깨기 (+100 EXP)</button>
+        </section>
+
+        <section class="card">
+          <h2 class="title">💬 규칙</h2>
+          <p class="rule">✔️ 매일 인증 필수 · 미인증 = EXP 없음<br />✔️ 하루라도 쉬면 연속 출석 초기화<br /></p>
+          <p class="goal">🚀 최종 목표: HSK 5급 정복 — “경험치는 거짓말 안 한다”</p>
+          <button class="gray full" onclick="resetDay()">🔄 내 다음 날로 초기화</button>
+        </section>
+      </div>
+
+      <aside>
+        <section class="card">
+          <h2 class="title">🏅 파티 </h2>
+          <div id="memberList"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, updateProfile, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, onSnapshot, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ✅ 혜원 Firebase 프로젝트 설정값 적용 완료
+    const firebaseConfig = {
+      apiKey: "AIzaSyAotWNhWKAF3TTRYevVx-zl2AWaIsT-bNU",
+      authDomain: "alicehsk-79bd5.firebaseapp.com",
+      projectId: "alicehsk-79bd5",
+      storageBucket: "alicehsk-79bd5.firebasestorage.app",
+      messagingSenderId: "277886252561",
+      appId: "1:277886252561:web:77b2776dc289dba4eca3b0",
+      measurementId: "G-269SKCHJXJ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const isConfigured = true;
+
+    let hostMode = false;
+    let currentUser = null;
+    let partyId = localStorage.getItem("hskPartyId") || "";
+    let partyData = null;
+    let myData = null;
+    let unsubscribeParty = null;
+
+    const defaultQuests = [
+      { id: "1", title: "1~4급 단어: 1장 정복", exp: 10 },
+      { id: "2", title: "5급 단어: 2장 정복", exp: 20 },
+      { id: "3", title: "출석체크 성공 인증", exp: 5 }
+    ];
+
+    function todayKey() { return new Date().toISOString().slice(0, 10); }
+    function getRequiredExp(level) { return level * 100; }
+
+    function getLevelInfo(totalExp = 0) {
+      let level = 1;
+      let remaining = totalExp;
+      while (remaining >= getRequiredExp(level)) {
+        remaining -= getRequiredExp(level);
+        level++;
+      }
+      return { level, current: remaining, required: getRequiredExp(level) };
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function makePartyCode() {
+      return Math.random().toString(36).slice(2, 8).toUpperCase();
+    }
+
+    function requireReady() {
+      if (!currentUser) {
+        alert("먼저 로그인해줘!");
+        return false;
+      }
+      return true;
+    }
+
+    function partyRef(code = partyId) {
+      return doc(db, "parties", code);
+    }
+
+    async function saveMe(patch) {
+      if (!currentUser || !partyId) return;
+      const old = partyData?.members?.[currentUser.uid] || {};
+      await setDoc(partyRef(), {
+        members: {
+          [currentUser.uid]: {
+            ...old,
+            ...patch,
+            name: currentUser.displayName || old.name || "익명",
+            updatedAt: Date.now()
+          }
+        }
+      }, { merge: true });
+    }
+
+    async function ensureMember() {
+      if (!currentUser || !partyId) return;
+      const snap = await getDoc(partyRef());
+      const data = snap.exists() ? snap.data() : {};
+      if (!data.members?.[currentUser.uid]) {
+        await setDoc(partyRef(), {
+          members: {
+            [currentUser.uid]: {
+              name: currentUser.displayName || "익명",
+              totalExp: 0,
+              streak: 0,
+              clearCount: 0,
+              doneQuests: {},
+              bossPassedDate: "",
+              updatedAt: Date.now()
+            }
+          }
+        }, { merge: true });
+      }
+    }
+
+    function listenParty() {
+      if (!partyId) return;
+      if (unsubscribeParty) unsubscribeParty();
+      unsubscribeParty = onSnapshot(partyRef(), (snapshot) => {
+        partyData = snapshot.exists() ? snapshot.data() : null;
+        myData = partyData?.members?.[currentUser?.uid] || null;
+        render();
+      }, (error) => {
+        console.error(error);
+        alert("Firestore 연결 오류: Authentication 익명 로그인과 Firestore 규칙을 확인해줘.");
+      });
+    }
+
+    function render() {
+      document.getElementById("configNotice").classList.toggle("hidden", isConfigured);
+      document.getElementById("loginStatus").textContent = currentUser ? `로그인됨: ${currentUser.displayName || "익명"}` : "로그인 전";
+      document.getElementById("logoutBtn").classList.toggle("hidden", !currentUser);
+      document.getElementById("partyCard").classList.toggle("hidden", !currentUser);
+      document.getElementById("mainGrid").classList.toggle("hidden", !currentUser || !partyId || !partyData);
+      document.getElementById("currentPartyText").textContent = partyId ? `파티 코드: ${partyId}` : "파티 없음";
+
+      if (!currentUser || !partyId || !partyData || !myData) return;
+
+      const quests = Object.values(partyData.quests || {}).sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+      const doneQuests = myData.doneQuests || {};
+      const totalExp = Number(myData.totalExp || 0);
+      const info = getLevelInfo(totalExp);
+      const dailyMax = quests.reduce((sum, q) => sum + Number(q.exp || 0), 0);
+      const allDone = quests.length > 0 && quests.every(q => doneQuests[q.id]);
+      const bossPassed = myData.bossPassedDate === todayKey();
+
+      document.getElementById("level").textContent = `LV.${info.level}`;
+      document.getElementById("expText").textContent = `EXP ${info.current} / ${info.required}`;
+      document.getElementById("totalExpText").textContent = `총 EXP ${totalExp}`;
+      document.getElementById("expBar").style.width = `${Math.min((info.current / info.required) * 100, 100)}%`;
+      document.getElementById("streak").textContent = `${myData.streak || 0}일`;
+      document.getElementById("clearCount").textContent = `${myData.clearCount || 0}회`;
+      document.getElementById("dailyMax").textContent = `${dailyMax} EXP`;
+      document.getElementById("clearTodayBtn").disabled = !allDone;
+
+      const hostBtn = document.getElementById("hostBtn");
+      hostBtn.textContent = hostMode ? "🔓 호스트 모드 ON" : "🔒 호스트 모드 OFF";
+      hostBtn.className = hostMode ? "host-on" : "gray";
+      document.getElementById("hostPanel").className = hostMode ? "host-panel show" : "host-panel";
+
+      const bossBtn = document.getElementById("bossBtn");
+      bossBtn.disabled = bossPassed;
+      bossBtn.textContent = bossPassed ? "🏆 오늘 보스 클리어 완료" : "⚔️ 단어 시험 보스 깨기 (+100 EXP)";
+
+      const list = document.getElementById("questList");
+      list.innerHTML = "";
+
+      quests.forEach(q => {
+        const box = document.createElement("div");
+        const isDone = !!doneQuests[q.id];
+        box.className = isDone ? "quest done" : "quest";
+        if (hostMode) {
+          box.innerHTML = `
+            <div class="edit-row">
+              <input value="${escapeHtml(q.title)}" oninput="window.updateQuest('${q.id}', 'title', this.value)" />
+              <input type="number" value="${q.exp}" oninput="window.updateQuest('${q.id}', 'exp', this.value)" />
+              <button class="red" onclick="window.deleteQuest('${q.id}')">삭제</button>
+            </div>`;
+        } else {
+          box.innerHTML = `
+            <button class="quest-display" onclick="window.toggleQuest('${q.id}')">
+              <span class="quest-title">${isDone ? "✅" : "⬜"} ${escapeHtml(q.title)}</span>
+              <span class="exp">+${q.exp} EXP</span>
+            </button>`;
+        }
+        list.appendChild(box);
+      });
+
+      const members = Object.values(partyData.members || {})
+        .sort((a, b) => Number(b.totalExp || 0) - Number(a.totalExp || 0));
+      document.getElementById("memberList").innerHTML = members.map((m, i) => {
+        const li = getLevelInfo(Number(m.totalExp || 0));
+        return `<div class="member"><span><span class="rank">#${i + 1}</span> ${escapeHtml(m.name || "익명")} <span class="muted">LV.${li.level}</span></span><strong>${m.totalExp || 0} EXP</strong></div>`;
+      }).join("");
+    }
+
+    window.loginAnonymously = async function () {
+      const name = document.getElementById("displayNameInput").value.trim() || "익명 플레이어";
+      const result = await signInAnonymously(auth);
+      await updateProfile(result.user, { displayName: name });
+      currentUser = auth.currentUser;
+      render();
+    };
+
+    window.logout = async function () {
+      await signOut(auth);
+      currentUser = null;
+      partyId = "";
+      partyData = null;
+      myData = null;
+      if (unsubscribeParty) unsubscribeParty();
+      localStorage.removeItem("hskPartyId");
+      render();
+    };
+
+    window.createParty = async function () {
+      if (!requireReady()) return;
+      const code = makePartyCode();
+      partyId = code;
+      localStorage.setItem("hskPartyId", partyId);
+      await setDoc(partyRef(), {
+        createdAt: Date.now(),
+        quests: Object.fromEntries(defaultQuests.map(q => [q.id, q])),
+        members: {}
+      });
+      await ensureMember();
+      listenParty();
+    };
+
+    window.joinParty = async function () {
+      if (!requireReady()) return;
+      const code = document.getElementById("partyCodeInput").value.trim().toUpperCase();
+      if (!code) return alert("파티 코드를 입력해줘!");
+      const snap = await getDoc(partyRef(code));
+      if (!snap.exists()) return alert("없는 파티 코드야!");
+      partyId = code;
+      localStorage.setItem("hskPartyId", partyId);
+      await ensureMember();
+      listenParty();
+    };
+
+    window.copyPartyCode = async function () {
+      if (!partyId) return alert("먼저 파티를 만들거나 참가해줘!");
+      await navigator.clipboard.writeText(partyId);
+      alert(`파티 코드 복사 완료: ${partyId}`);
+    };
+
+    window.toggleHostMode = function () {
+      hostMode = !hostMode;
+      render();
+    };
+
+    window.toggleQuest = async function (id) {
+      const q = partyData?.quests?.[id];
+      if (!q || !myData) return;
+      const doneQuests = { ...(myData.doneQuests || {}) };
+      const wasDone = !!doneQuests[id];
+      if (wasDone) delete doneQuests[id];
+      else doneQuests[id] = true;
+      const diff = wasDone ? -Number(q.exp || 0) : Number(q.exp || 0);
+      await saveMe({ doneQuests, totalExp: Math.max(0, Number(myData.totalExp || 0) + diff) });
+    };
+
+    window.updateQuest = async function (id, field, value) {
+      if (!partyId) return;
+      await updateDoc(partyRef(), {
+        [`quests.${id}.${field}`]: field === "exp" ? Number(value || 0) : value
+      });
+    };
+
+    window.deleteQuest = async function (id) {
+      if (!partyId) return;
+      await updateDoc(partyRef(), { [`quests.${id}`]: deleteField() });
+    };
+
+    window.addQuest = async function () {
+      if (!partyId) return;
+      const title = document.getElementById("newQuestTitle").value.trim();
+      const exp = Number(document.getElementById("newQuestExp").value || 0);
+      if (!title) return;
+      const id = Date.now().toString();
+      await updateDoc(partyRef(), { [`quests.${id}`]: { id, title, exp } });
+      document.getElementById("newQuestTitle").value = "";
+      document.getElementById("newQuestExp").value = 10;
+    };
+
+    window.clearToday = async function () {
+      const quests = Object.values(partyData?.quests || {});
+      const doneQuests = myData?.doneQuests || {};
+      const allDone = quests.length > 0 && quests.every(q => doneQuests[q.id]);
+      if (!allDone) return;
+      await saveMe({ streak: Number(myData.streak || 0) + 1, clearCount: Number(myData.clearCount || 0) + 1 });
+    };
+
+    window.bossRaid = async function () {
+      if (!myData || myData.bossPassedDate === todayKey()) return;
+      await saveMe({ bossPassedDate: todayKey(), totalExp: Number(myData.totalExp || 0) + 100 });
+    };
+
+    window.resetDay = async function () {
+      await saveMe({ doneQuests: {}, bossPassedDate: "" });
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (currentUser && partyId) {
+        await ensureMember();
+        listenParty();
+      }
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
